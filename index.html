@@ -1,17 +1,189 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#0f172a" />
-    <title>Aplikasi Guru AI</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akses Web PKBM</title>
+  <style>
+    body { font-family: sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-top: 16px; }
+    button { padding: 8px 14px; cursor: pointer; margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Portal Akses Web</h2>
 
+  <div id="auth-box" class="box">
+    <p id="status-text">Silakan login untuk mengajukan atau memeriksa hak akses.</p>
+    <input id="email" type="email" placeholder="Email" />
+    <input id="password" type="password" placeholder="Password" />
+    <br /><br />
+    <button id="btn-login">Login</button>
+    <button id="btn-register">Daftar & Minta Akses</button>
+    <button id="btn-logout" style="display:none;">Logout</button>
+  </div>
+
+  <div id="admin-box" class="box" style="display:none;">
+    <h3>Panel Admin (abishaqdaf@gmail.com)</h3>
+    <ul id="request-list"></ul>
+  </div>
+
+  <div id="app-box" class="box" style="display:none;">
+    <h3>Selamat Datang di Web Utama</h3>
+    <p id="app-info"></p>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      collection,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const ADMIN_EMAIL = "abishaqdaf@gmail.com";
+
+    // Tahap 1 & 2: Konfigurasi awal untuk login & permintaan hak akses
+    const firebaseConfigTahap1 = {
+      apiKey: "AIzaSyCfxev_he7MZlZIcOntrjbyrxorw7URgVU",
+      authDomain: "adminpkbm-54583.firebaseapp.com",
+      projectId: "adminpkbm-54583",
+      storageBucket: "adminpkbm-54583.firebasestorage.app",
+      messagingSenderId: "221346832682",
+      appId: "1:221346832682:web:08c7177296853550f2be53",
+      measurementId: "G-MYX2PBP9DQ"
+    };
+
+    // Tahap 3: Lengkapi field konfigurasi proyek kedua jika memang beralih ke proyek tersebut
+    const firebaseConfigTahap3 = {
+      apiKey: "ISI_API_KEY_PROYEK_KEDUA",
+      authDomain: "gen-lang-client-0441734492.firebaseapp.com",
+      projectId: "gen-lang-client-0441734492",
+      storageBucket: "gen-lang-client-0441734492.firebasestorage.app",
+      messagingSenderId: "ISI_SENDER_ID_PROYEK_KEDUA",
+      appId: "ISI_APP_ID_PROYEK_KEDUA"
+    };
+
+    const app1 = initializeApp(firebaseConfigTahap1, "tahap1");
+    const auth1 = getAuth(app1);
+    const db1 = getFirestore(app1);
+
+    const emailEl = document.getElementById("email");
+    const passEl = document.getElementById("password");
+    const statusEl = document.getElementById("status-text");
+    const btnLogin = document.getElementById("btn-login");
+    const btnRegister = document.getElementById("btn-register");
+    const btnLogout = document.getElementById("btn-logout");
+    const adminBox = document.getElementById("admin-box");
+    const appBox = document.getElementById("app-box");
+    const appInfo = document.getElementById("app-info");
+    const requestList = document.getElementById("request-list");
+
+    btnLogin.onclick = async () => {
+      try {
+        await signInWithEmailAndPassword(auth1, emailEl.value.trim(), passEl.value);
+      } catch (err) {
+        statusEl.textContent = "Gagal login: " + err.message;
+      }
+    };
+
+    btnRegister.onclick = async () => {
+      try {
+        const cred = await createUserWithEmailAndPassword(auth1, emailEl.value.trim(), passEl.value);
+        const user = cred.user;
+        await setDoc(doc(db1, "access_requests", user.uid), {
+          uid: user.uid,
+          email: user.email,
+          approved: false,
+          createdAt: new Date().toISOString()
+        });
+      } catch (err) {
+        statusEl.textContent = "Gagal daftar: " + err.message;
+      }
+    };
+
+    btnLogout.onclick = async () => {
+      await signOut(auth1);
+    };
+
+    async function loadAdminRequests() {
+      requestList.innerHTML = "Memuat daftar permintaan...";
+      const snap = await getDocs(collection(db1, "access_requests"));
+      requestList.innerHTML = "";
+      snap.forEach((d) => {
+        const data = d.data();
+        const li = document.createElement("li");
+        li.textContent = `${data.email} — Status: ${data.approved ? "Diizinkan" : "Menunggu"} `;
+        const btn = document.createElement("button");
+        btn.textContent = data.approved ? "Cabut Akses" : "Beri Izin";
+        btn.onclick = async () => {
+          await updateDoc(doc(db1, "access_requests", d.id), { approved: !data.approved });
+          loadAdminRequests();
+        };
+        li.appendChild(btn);
+        requestList.appendChild(li);
+      });
+    }
+
+    onAuthStateChanged(auth1, async (user) => {
+      adminBox.style.display = "none";
+      appBox.style.display = "none";
+
+      if (!user) {
+        btnLogout.style.display = "none";
+        statusEl.textContent = "Silakan login atau daftar untuk meminta hak akses.";
+        return;
+      }
+
+      btnLogout.style.display = "inline-block";
+      const isMainAdmin = (user.email || "").toLowerCase() === ADMIN_EMAIL;
+
+      if (isMainAdmin) {
+        statusEl.textContent = `Login sebagai Admin Utama (${user.email}).`;
+        adminBox.style.display = "block";
+        appBox.style.display = "block";
+        appInfo.textContent = "Akses admin aktif.";
+        await loadAdminRequests();
+        return;
+      }
+
+      const reqRef = doc(db1, "access_requests", user.uid);
+      const reqSnap = await getDoc(reqRef);
+
+      if (!reqSnap.exists()) {
+        await setDoc(reqRef, {
+          uid: user.uid,
+          email: user.email,
+          approved: false,
+          createdAt: new Date().toISOString()
+        });
+        statusEl.textContent = "Permintaan hak akses terkirim. Menunggu persetujuan admin.";
+        return;
+      }
+
+      const data = reqSnap.data();
+      if (!data.approved) {
+        statusEl.textContent = "Akun Anda masih menunggu izin dari admin (abishaqdaf@gmail.com).";
+        return;
+      }
+
+      // Sudah diizinkan: inisialisasi instance proyek kedua bila diperlukan
+      const app2 = initializeApp(firebaseConfigTahap3, "tahap3");
+      statusEl.textContent = `Akses disetujui untuk ${user.email}.`;
+      appBox.style.display = "block";
+      appInfo.textContent = `Terhubung dengan konfigurasi lanjutan (${app2.options.storageBucket}).`;
+    });
+  </script>
+</body>
+</html>
