@@ -1,12 +1,12 @@
 {
-  "projectId":  "adminpkbm-54583", 
+  "projectId": "adminpkbm-54583",
   "appId": "1:221346832682:web:08c7177296853550f2be53",
   "apiKey": "AIzaSyCfxev_he7MZlZIcOntrjbyrxorw7URgVU",
   "authDomain": "adminpkbm-54583.firebaseapp.com",
   "firestoreDatabaseId": "ai-studio-remixaplikasigur-b2047a58-adde-4e02-8e5d-46a80072ed2e",
   "storageBucket": "adminpkbm-54583.firebasestorage.app",
   "messagingSenderId": "221346832682",
-  "measurementId": "G-MYX2PBP9DQ"
+  "measurementId": "G-MYX2PBP9DQ",
   "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
