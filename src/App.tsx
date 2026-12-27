@@ -44,6 +44,7 @@ import { GeneratorAILainnyaView } from "./components/GeneratorAILainnyaView";
 import { PusatLaporanView } from "./components/PusatLaporanView";
 import { PengaturanView } from "./components/PengaturanView";
 import { ResetDatabaseView } from "./components/ResetDatabaseView";
+import { AktivasiAkunMenu } from "./components/AktivasiAkunMenu";
 import { LoginView } from "./components/LoginView";
 
 import { 
@@ -54,7 +55,8 @@ import {
   logOut,
   onAuthUserChanged,
   getCurrentUserUid,
-  COLLECTIONS 
+  COLLECTIONS,
+  checkUserApprovalStatus
 } from "./lib/firebase";
 
 import { 
@@ -109,9 +111,8 @@ const LAPORAN_ITEMS = [
 ];
 
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return Boolean(localStorage.getItem("edadmin_auth_token"));
-  });
+  // Jangan percaya token lokal; status akses selalu diverifikasi ke Firebase.
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentUid, setCurrentUid] = useState<string>(() => getCurrentUserUid());
   const [activeTab, setActiveTab] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -147,16 +148,26 @@ export default function App() {
 
   // Listen to Firebase Auth state changes
   useEffect(() => {
-    const unsub = onAuthUserChanged((user) => {
-      if (user) {
-        setCurrentUid(user.uid);
+    const unsub = onAuthUserChanged(async (user) => {
+      if (!user) {
+        setCurrentUid("default_user");
+        setIsAuthenticated(false);
+        return;
+      }
+      setCurrentUid(user.uid);
+      const email = (user.email || "").toLowerCase();
+      if (email === "abishaqdaf@gmail.com") {
         setIsAuthenticated(true);
-      } else {
-        const storedUid = getCurrentUserUid();
-        setCurrentUid(storedUid);
-        if (!localStorage.getItem("edadmin_auth_token")) {
-          setIsAuthenticated(false);
-        }
+        return;
+      }
+      try {
+        const status = await checkUserApprovalStatus(email, user.uid);
+        setIsAuthenticated(status === "AKTIF");
+        if (status !== "AKTIF") await logOut();
+      } catch (error) {
+        console.error("Gagal memverifikasi hak akses:", error);
+        setIsAuthenticated(false);
+        await logOut();
       }
     });
     return () => unsub();
@@ -543,6 +554,10 @@ export default function App() {
               config={config}
               onNavigateToReset={() => setActiveTab("resetdb")}
             />
+          )}
+
+          {activeTab === "hak_akses" && (
+            <AktivasiAkunMenu />
           )}
 
           {activeTab === "resetdb" && (

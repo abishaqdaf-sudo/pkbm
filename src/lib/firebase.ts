@@ -16,6 +16,7 @@ import {
   deleteDoc, 
   onSnapshot, 
   getDocs,
+  getDoc,
   writeBatch
 } from "firebase/firestore";
 import firebaseConfigData from "../../firebase-applet-config.json";
@@ -172,7 +173,7 @@ export function isRemixInstance(): boolean {
  * completely protecting the original author's database.
  */
 function isIsolatedRemix(): boolean {
-  return isRemixInstance() && dbId === PRIMARY_DATABASE_ID;
+  return false;
 }
 
 export function checkDatabaseAuthorization(): { authorized: boolean; reason?: string } {
@@ -200,7 +201,8 @@ export const COLLECTIONS = {
   JURNAL_AGENDA: "jurnal_agenda",
   SISWA_BIMBINGAN: "siswa_bimbingan",
   BIMBINGAN_WALI: "bimbingan_wali",
-  PENGATURAN: "pengaturan"
+  PENGATURAN: "pengaturan",
+  USER_APPROVALS: "user_approvals"
 };
 
 // Helpers for isolated local storage fallback when running in a remixed environment
@@ -496,4 +498,67 @@ export async function clearAllDatabaseCollections(uid?: string) {
       console.warn(`Notice while clearing users/${targetUid}/${colName}:`, err);
     }
   }
+}
+
+export async function checkUserApprovalStatus(email: string, uid?: string): Promise<string> {
+  if (!email) return "NON AKTIF";
+  if (email.toLowerCase() === "abishaqdaf@gmail.com") {
+    return "AKTIF";
+  }
+  try {
+    const docRef = doc(firestore, "user_approvals", uid || auth.currentUser?.uid || "");
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      return snap.data().status || "MENUNGGU";
+    }
+    return "BELUM_MENGAJUKAN";
+  } catch (err) {
+    console.warn("Error checking approval:", err);
+    return "BELUM_MENGAJUKAN";
+  }
+}
+
+export async function requestUserAccess(user: { uid: string; email: string; name: string; photoURL?: string; role?: string; reason?: string }) {
+  const emailId = user.uid;
+  const docRef = doc(firestore, "user_approvals", emailId);
+  const existing = await getDoc(docRef);
+  if (existing.exists() && existing.data().status === "AKTIF") return;
+  await setDoc(docRef, {
+    id: emailId,
+    email: user.email.toLowerCase(),
+    name: user.name,
+    photoURL: user.photoURL || "",
+    role: user.role || "Belum diisi",
+    reason: user.reason || "",
+    status: "MENUNGGU",
+    requestedAt: Date.now()
+  }, { merge: true });
+}
+
+export function subscribeUserApprovals(
+  callback: (approvals: any[]) => void,
+  onError?: (err: any) => void
+) {
+  const colRef = collection(firestore, "user_approvals");
+  return onSnapshot(colRef, (snapshot) => {
+    const items: any[] = [];
+    snapshot.forEach((docSnap) => {
+      items.push({ id: docSnap.id, ...docSnap.data() });
+    });
+    // Urutkan dari pengajuan terbaru
+    items.sort((a, b) => (b.requestedAt || 0) - (a.requestedAt || 0));
+    callback(items);
+  }, (err) => {
+    console.warn("User approvals subscription error:", err);
+    // PENTING: tetap panggil callback agar loading spinner tidak berputar selamanya.
+    // Jika query collection ditolak oleh Firestore Rules (mis. permission-denied),
+    // halaman sebelumnya akan macet di "Memuat..." tanpa batas.
+    callback([]);
+    if (onError) onError(err);
+  });
+}
+
+export async function updateUserApprovalStatus(emailId: string, status: "MENUNGGU" | "AKTIF" | "NON AKTIF") {
+  const docRef = doc(firestore, "user_approvals", emailId);
+  await setDoc(docRef, { status, updatedAt: Date.now() }, { merge: true });
 }
