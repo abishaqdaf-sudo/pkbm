@@ -105,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div>
               <span className="font-extrabold text-lg tracking-tight text-white block leading-none">
-                Aplikasi Guru AI
+                PKBM DARUL HIKAM
               </span>
               <span className="text-[10px] text-slate-400 font-medium block mt-1">Administrasi Guru Terpadu</span>
             </div>
@@ -168,7 +168,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Footer info & Creator Credit */}
         <div className="p-4 border-t border-slate-800 text-center text-[11px] text-slate-400 bg-slate-950/50 space-y-1">
           <p className="font-semibold text-slate-300">Aplikasi Guru AI</p>
-          <p className="text-[11px] text-slate-400 font-medium">PKBM Darul Hikam · Portal Guru</p>
+          <p className="text-[11px] text-slate-400 font-medium">
+            Created by <span className="font-bold text-slate-200">Abi Shaqdaf</span>
+          </p>
+          <a
+            href="https://www.darul-hikam.pages.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block text-[11px] text-blue-400 hover:text-blue-300 hover:underline transition-colors font-mono font-medium"
+          >
+            www.darul-hikam.pages.dev
+          </a>
         </div>
       </aside>
     </>
